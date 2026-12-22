@@ -190,6 +190,7 @@ input[type=checkbox]{accent-color:var(--p);width:14px;height:14px}
     <div style="display:flex;gap:6px;align-items:flex-end">
       <textarea class="inp" id="cmsg" placeholder="メッセージを入力…" style="flex:1;min-height:38px;max-height:100px;border-radius:20px;padding:8px 14px;font-size:14px;resize:none" rows="1" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'"></textarea>
       <button class="bo bsm" id="mic-btn" onclick="toggleMic()" style="border-radius:50%;width:42px;height:42px;padding:0;flex-shrink:0;font-size:18px;line-height:1" aria-label="音声入力">🎙️</button>
+      <button class="bo bsm" id="spk-btn" onclick="toggleVoiceOut()" style="border-radius:50%;width:42px;height:42px;padding:0;flex-shrink:0;font-size:18px;line-height:1" aria-label="読み上げ">🔇</button>
       <button class="bp bsm" onclick="sendButler()" style="border-radius:50%;width:42px;height:42px;padding:0;flex-shrink:0;font-size:20px;line-height:1">➤</button>
     </div>
     <div style="text-align:center;font-size:9px;color:var(--tf);margin-top:4px">会話履歴は10日間保持されます　<span id="voice-out-btn" onclick="toggleVoiceOut()" style="cursor:pointer;text-decoration:underline">🔈 読み上げ：オフ</span></div>
@@ -581,6 +582,12 @@ function rSettings(){const z=zdiac(S.userZodiac);const plan=getPlan();const limi
     <div class="cap-bar" style="margin-bottom:10px"><div class="cap-fill" style="width:${pct}%;background:var(--p)"></div></div>
     <button class="bp bsm" style="width:100%" onclick="showPlanModal()">プランを変更する</button>
   </div>
+  <div class="card"><div class="sech" style="margin-top:0">🔈 執事の声（Extra）</div>
+    <div style="font-size:11px;color:var(--td);margin-bottom:9px;line-height:1.7">お使いの端末に入っている日本語の声から選べます。声の種類は端末ごとに異なり、男性の声がない端末もあります。低め・ゆっくりにすると落ち着いた雰囲気になります。</div>
+    <div style="display:flex;gap:7px;margin-bottom:7px"><button class="bo bsm" style="flex:1" onclick="nextVoice()">🔁 声を変える</button><button class="bp bsm" style="flex:1" onclick="testVoice()">▶ 試し聞き</button></div>
+    <div style="font-size:11px;color:var(--td);margin-bottom:6px" id="voice-name">現在の声：自動</div>
+    <div style="display:flex;gap:7px"><button class="bo bsm" style="flex:1" onclick="setVoiceStyle('low')">🎩 落ち着いた低め</button><button class="bo bsm" style="flex:1" onclick="setVoiceStyle('normal')">標準</button></div>
+  </div>
   <div class="card"><div class="sech" style="margin-top:0">💾 データのバックアップ</div>
     <div style="font-size:11px;color:var(--td);margin-bottom:9px;line-height:1.7">お客様情報はこの端末のブラウザ内にのみ保存されます。機種変更やデータ削除に備えて、ファイルに保存しておけます。</div>
     <div style="display:flex;gap:7px"><button class="bp bsm" style="flex:1" onclick="exportData()">⬇ 保存する</button><button class="bo bsm" style="flex:1" onclick="document.getElementById('restore-file').click()">⬆ 復元する</button></div>
@@ -757,7 +764,7 @@ function applyUpgradeCode(){
 }
 
 // ══ バックアップ（保存／復元）══
-const BK_KEYS=['themeId','planId','upgradeCode','userId','butlerName','castName','userZodiac','monthlyGoal','onboarded','customers','calEvents','threads','voiceOut'];
+const BK_KEYS=['themeId','planId','upgradeCode','userId','butlerName','castName','userZodiac','monthlyGoal','onboarded','customers','calEvents','threads','voiceOut','voiceName','voicePitch','voiceRate'];
 function exportData(){
   try{
     const data={};BK_KEYS.forEach(k=>{data[k]=S[k];});
@@ -806,19 +813,31 @@ function toggleVoiceOut(){
   S.voiceOut=!S.voiceOut;sv();updVoiceUi();
   if(!S.voiceOut&&'speechSynthesis' in window)speechSynthesis.cancel();
 }
-function speakText(text){
-  if(S.planId!=='extra'||!S.voiceOut||!('speechSynthesis' in window)||!text)return;
-  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ja-JP';u.rate=1;
-    const v=(speechSynthesis.getVoices()||[]).find(x=>x.lang&&x.lang.toLowerCase().startsWith('ja'));if(v)u.voice=v;speechSynthesis.speak(u);}catch(e){}
+function jaVoices(){return (('speechSynthesis' in window&&speechSynthesis.getVoices())||[]).filter(x=>x.lang&&x.lang.toLowerCase().replace('_','-').startsWith('ja'));}
+function pickVoice(){const vs=jaVoices();if(!vs.length)return null;
+  if(S.voiceName){const f=vs.find(x=>x.name===S.voiceName);if(f)return f;}
+  const male=vs.find(x=>/male|男|otoya|ichiro|kenji|hattori|jad|jab/i.test(x.name)&&!/female|女/i.test(x.name));return male||vs[0];}
+function speakText(text,force){
+  if(!force&&(S.planId!=='extra'||!S.voiceOut))return;
+  if(!('speechSynthesis' in window)||!text)return;
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ja-JP';
+    u.pitch=S.voicePitch!=null?S.voicePitch:0.7;u.rate=S.voiceRate!=null?S.voiceRate:0.92;
+    const v=pickVoice();if(v)u.voice=v;speechSynthesis.speak(u);}catch(e){}
 }
+function nextVoice(){if(!needExtra())return;const vs=jaVoices();if(!vs.length){toast('この端末には日本語の声が見つかりません');return;}
+  const cur=vs.findIndex(x=>x.name===(pickVoice()||{}).name);const nx=vs[(cur+1)%vs.length];S.voiceName=nx.name;sv();updVoiceUi();testVoice();}
+function setVoiceStyle(k){if(!needExtra())return;if(k==='low'){S.voicePitch=0.6;S.voiceRate=0.88;}else{S.voicePitch=1;S.voiceRate=1;}sv();updVoiceUi();testVoice();}
+function testVoice(){if(!needExtra())return;speakText('お嬢様、本日もご活躍をお祈り申し上げます。',true);}
 function updVoiceUi(){
   const m=document.getElementById('mic-btn');if(m){m.style.background=_recOn?'var(--a)':'';m.style.color=_recOn?'#fff':'';m.textContent=_recOn?'⏺':'🎙️';m.title=S.planId==='extra'?'音声入力':'音声入力（Extraプラン）';}
+  const sp=document.getElementById('spk-btn');if(sp){const on=S.planId==='extra'&&S.voiceOut;sp.textContent=on?'🔊':'🔇';sp.style.background=on?'var(--p)':'';sp.title=on?'読み上げ：オン':'読み上げ：オフ';}
+  const vn=document.getElementById('voice-name');if(vn){const v=pickVoice();vn.textContent='現在の声：'+(v?v.name:'自動')+'（高さ '+(S.voicePitch!=null?S.voicePitch:0.7)+'）';}
   const o=document.getElementById('voice-out-btn');if(o)o.textContent='🔈 読み上げ：'+(S.planId==='extra'&&S.voiceOut?'オン':'オフ')+(S.planId==='extra'?'':' 🔒');
 }
 
 // 保存・読込
-async function sv(){const photos={};S.customers.forEach(c=>{if(c.photo)photos[c.id]=c.photo;});const data={themeId:S.themeId,planId:S.planId,upgradeCode:S.upgradeCode,userId:S.userId,butlerName:S.butlerName,castName:S.castName,userZodiac:S.userZodiac,monthlyGoal:S.monthlyGoal,onboarded:S.onboarded,voiceOut:!!S.voiceOut,planId:S.planId,customers:S.customers.map(c=>({...c,photo:''})),calEvents:S.calEvents||[],horoscope:S.horoscope,horoscopeDate:S.horoscopeDate,butlerSay:S.butlerSay,butlerSayDate:S.butlerSayDate,salesAnalysis:S.salesAnalysis,salesAnalysisDate:S.salesAnalysisDate,perfAnalysis:S.perfAnalysis,perfAnalysisDate:S.perfAnalysisDate,threads:(S.threads||[]).slice(-48)};try{await window.storage.set('butv8',JSON.stringify(data));}catch(e){try{localStorage.setItem('butv8',JSON.stringify(data));}catch(e2){}}try{await window.storage.set('butv8_photos',JSON.stringify(photos));}catch(e){try{localStorage.setItem('butv8_photos',JSON.stringify(photos));}catch(e2){}}}
-async function ldData(){let raw=null,rawP=null;try{const r=await window.storage.get('butv8');if(r)raw=r.value;const rp=await window.storage.get('butv8_photos');if(rp)rawP=rp.value;}catch(e){}if(!raw)try{raw=localStorage.getItem('butv8');}catch(e){}if(!rawP)try{rawP=localStorage.getItem('butv8_photos');}catch(e){}if(raw)try{const d=JSON.parse(raw);S.themeId=d.themeId||'tiffany';S.butlerName=d.butlerName||'セバスチャン';S.castName=d.castName||'';S.userZodiac=d.userZodiac||'';S.monthlyGoal=d.monthlyGoal||300000;S.onboarded=d.onboarded||false;S.planId=d.planId||'free';if(d.upgradeCode)S.upgradeCode=d.upgradeCode;if(d.userId)S.userId=d.userId;S.voiceOut=!!d.voiceOut;if(S.planId!=='free'){const _v=S.upgradeCode?verifyUpgradeCode(S.upgradeCode):null;if(_v!==S.planId)S.planId='free';}if(d.customers&&d.customers.length)S.customers=d.customers;S.calEvents=d.calEvents||[];S.horoscope=d.horoscope||null;S.horoscopeDate=d.horoscopeDate||null;S.butlerSay=d.butlerSay||null;S.butlerSayDate=d.butlerSayDate||null;S.salesAnalysis=d.salesAnalysis?(aiSafe(d.salesAnalysis,'')||null):null;S.salesAnalysisDate=d.salesAnalysisDate||null;S.perfAnalysis=d.perfAnalysis?(aiSafe(d.perfAnalysis,'')||null):null;S.perfAnalysisDate=d.perfAnalysisDate||null;S.threads=d.threads||[];if(rawP){const photos=JSON.parse(rawP);S.customers.forEach(c=>{if(photos[c.id])c.photo=photos[c.id];});};}catch(e){}}
+async function sv(){const photos={};S.customers.forEach(c=>{if(c.photo)photos[c.id]=c.photo;});const data={themeId:S.themeId,planId:S.planId,upgradeCode:S.upgradeCode,userId:S.userId,butlerName:S.butlerName,castName:S.castName,userZodiac:S.userZodiac,monthlyGoal:S.monthlyGoal,onboarded:S.onboarded,voiceOut:!!S.voiceOut,voiceName:S.voiceName||'',voicePitch:S.voicePitch,voiceRate:S.voiceRate,planId:S.planId,customers:S.customers.map(c=>({...c,photo:''})),calEvents:S.calEvents||[],horoscope:S.horoscope,horoscopeDate:S.horoscopeDate,butlerSay:S.butlerSay,butlerSayDate:S.butlerSayDate,salesAnalysis:S.salesAnalysis,salesAnalysisDate:S.salesAnalysisDate,perfAnalysis:S.perfAnalysis,perfAnalysisDate:S.perfAnalysisDate,threads:(S.threads||[]).slice(-48)};try{await window.storage.set('butv8',JSON.stringify(data));}catch(e){try{localStorage.setItem('butv8',JSON.stringify(data));}catch(e2){}}try{await window.storage.set('butv8_photos',JSON.stringify(photos));}catch(e){try{localStorage.setItem('butv8_photos',JSON.stringify(photos));}catch(e2){}}}
+async function ldData(){let raw=null,rawP=null;try{const r=await window.storage.get('butv8');if(r)raw=r.value;const rp=await window.storage.get('butv8_photos');if(rp)rawP=rp.value;}catch(e){}if(!raw)try{raw=localStorage.getItem('butv8');}catch(e){}if(!rawP)try{rawP=localStorage.getItem('butv8_photos');}catch(e){}if(raw)try{const d=JSON.parse(raw);S.themeId=d.themeId||'tiffany';S.butlerName=d.butlerName||'セバスチャン';S.castName=d.castName||'';S.userZodiac=d.userZodiac||'';S.monthlyGoal=d.monthlyGoal||300000;S.onboarded=d.onboarded||false;S.planId=d.planId||'free';if(d.upgradeCode)S.upgradeCode=d.upgradeCode;if(d.userId)S.userId=d.userId;S.voiceOut=!!d.voiceOut;if(d.voiceName)S.voiceName=d.voiceName;if(d.voicePitch!=null)S.voicePitch=d.voicePitch;if(d.voiceRate!=null)S.voiceRate=d.voiceRate;if(S.planId!=='free'){const _v=S.upgradeCode?verifyUpgradeCode(S.upgradeCode):null;if(_v!==S.planId)S.planId='free';}if(d.customers&&d.customers.length)S.customers=d.customers;S.calEvents=d.calEvents||[];S.horoscope=d.horoscope||null;S.horoscopeDate=d.horoscopeDate||null;S.butlerSay=d.butlerSay||null;S.butlerSayDate=d.butlerSayDate||null;S.salesAnalysis=d.salesAnalysis?(aiSafe(d.salesAnalysis,'')||null):null;S.salesAnalysisDate=d.salesAnalysisDate||null;S.perfAnalysis=d.perfAnalysis?(aiSafe(d.perfAnalysis,'')||null):null;S.perfAnalysisDate=d.perfAnalysisDate||null;S.threads=d.threads||[];if(rawP){const photos=JSON.parse(rawP);S.customers.forEach(c=>{if(photos[c.id])c.photo=photos[c.id];});};}catch(e){}}
 
 (async()=>{fitWidth();await ldData();applyTheme(getTheme());if(!S.onboarded){obTmp={castName:S.castName||'',butlerName:S.butlerName||'セバスチャン',userZodiac:S.userZodiac||'',monthlyGoal:S.monthlyGoal||300000};document.getElementById('ob-wrap').style.display='flex';renderOb();render();}else{document.getElementById('ob-wrap').style.display='none';render();if(S.userZodiac&&!isToday(S.horoscopeDate))loadHoroscope();loadButlerSay();}})();
 </script>
