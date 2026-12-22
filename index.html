@@ -393,6 +393,15 @@ function simulateUpgrade(planId){
   showUpgradeCodeModal(planId);
 }
 // ══ ユーティリティ ══
+// スマホのChromeが「PC版サイト」で開いている場合（幅が広いのに端末は小さい）、画面幅に合わせて拡大する
+function fitWidth(){
+  const W=document.getElementById('W');if(!W)return;
+  const small=Math.min(screen.width,screen.height)<700, touch=(navigator.maxTouchPoints||0)>0;
+  if(small&&touch&&window.innerWidth>=700){
+    const z=window.innerWidth/430;W.style.zoom=z;W.style.height=(window.innerHeight/z)+'px';W.style.borderRadius='0';
+  }else{W.style.zoom='';W.style.height='';W.style.borderRadius='';}
+}
+window.addEventListener('resize',fitWidth);window.addEventListener('orientationchange',fitWidth);
 function applyTheme(t){const r=document.documentElement.style;['bg','card','card2','cb','p','pl','pb','t','td','tf','a','ok','okb','ng','star','hdr','nav','btxt'].forEach(k=>r.setProperty('--'+k,t[k]));document.getElementById('W').style.background=t.bg;}
 function setTheme(id){S.themeId=id;applyTheme(getTheme());sv();render();}
 function getTheme(){return THEMES.find(t=>t.id===S.themeId)||THEMES[0];}
@@ -691,8 +700,9 @@ Write 3 natural Japanese LINE messages under 80 chars each.
 
 
 // ══ アップグレードコード検証 ══
-function codeHash(plan,uid){let h=0x811c9dc5;const s=CONFIG.CODE_SALT+'|'+plan+'|'+uid;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}return h.toString(36).toUpperCase().padStart(4,'0').slice(-4);}
-// コード形式：PRO-U1234-XXXX / EXT-U1234-XXXX（XXXXは鍵とユーザーIDから計算）
+const CODE_CHARS='ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // 0/O/1/I/L を含まない（打ち間違い防止）
+function codeHash(plan,uid){let h=0x811c9dc5;const s=CONFIG.CODE_SALT+'|'+plan+'|'+uid;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}let out='';for(let k=0;k<5;k++){out+=CODE_CHARS[h%CODE_CHARS.length];h=Math.floor(h/CODE_CHARS.length);}return out;}
+// コード形式：PRO-U1234-XXXXX / EXT-U1234-XXXXX（XXXXXは鍵とユーザーIDから計算）
 // 発行：ブラウザのコンソールで genUpgradeCode('pro','U1234')
 function genUpgradeCode(planId, userId){
   const plan = planId === 'pro' ? 'PRO' : 'EXT';
@@ -723,7 +733,7 @@ function showUpgradeCodeModal(triggerPlanId){
         下記にご入力くださいませ。
       </div>
       <div style="margin-bottom:10px">
-        <input class="inp" id="upgrade-code-inp" placeholder="例：PRO-U1234-AB12" maxlength="20" style="text-align:center;font-size:14px;font-weight:700;letter-spacing:2px" autocomplete="off">
+        <input class="inp" id="upgrade-code-inp" placeholder="例：PRO-U1234-AB2CD" maxlength="20" style="text-align:center;font-size:14px;font-weight:700;letter-spacing:2px" autocomplete="off">
       </div>
       <button class="bp bsm" style="width:100%;margin-bottom:8px" onclick="applyUpgradeCode()">✅ コードを確認する</button>
       <a href="${CONFIG.LINE_URL}" target="_blank" class="bo bsm" style="display:flex;align-items:center;justify-content:center;gap:5px;text-decoration:none;width:100%;margin-bottom:8px">💬 公式LINEでコードを受け取る</a>
@@ -810,7 +820,7 @@ function updVoiceUi(){
 async function sv(){const photos={};S.customers.forEach(c=>{if(c.photo)photos[c.id]=c.photo;});const data={themeId:S.themeId,planId:S.planId,upgradeCode:S.upgradeCode,userId:S.userId,butlerName:S.butlerName,castName:S.castName,userZodiac:S.userZodiac,monthlyGoal:S.monthlyGoal,onboarded:S.onboarded,voiceOut:!!S.voiceOut,planId:S.planId,customers:S.customers.map(c=>({...c,photo:''})),calEvents:S.calEvents||[],horoscope:S.horoscope,horoscopeDate:S.horoscopeDate,butlerSay:S.butlerSay,butlerSayDate:S.butlerSayDate,salesAnalysis:S.salesAnalysis,salesAnalysisDate:S.salesAnalysisDate,perfAnalysis:S.perfAnalysis,perfAnalysisDate:S.perfAnalysisDate,threads:(S.threads||[]).slice(-48)};try{await window.storage.set('butv8',JSON.stringify(data));}catch(e){try{localStorage.setItem('butv8',JSON.stringify(data));}catch(e2){}}try{await window.storage.set('butv8_photos',JSON.stringify(photos));}catch(e){try{localStorage.setItem('butv8_photos',JSON.stringify(photos));}catch(e2){}}}
 async function ldData(){let raw=null,rawP=null;try{const r=await window.storage.get('butv8');if(r)raw=r.value;const rp=await window.storage.get('butv8_photos');if(rp)rawP=rp.value;}catch(e){}if(!raw)try{raw=localStorage.getItem('butv8');}catch(e){}if(!rawP)try{rawP=localStorage.getItem('butv8_photos');}catch(e){}if(raw)try{const d=JSON.parse(raw);S.themeId=d.themeId||'tiffany';S.butlerName=d.butlerName||'セバスチャン';S.castName=d.castName||'';S.userZodiac=d.userZodiac||'';S.monthlyGoal=d.monthlyGoal||300000;S.onboarded=d.onboarded||false;S.planId=d.planId||'free';if(d.upgradeCode)S.upgradeCode=d.upgradeCode;if(d.userId)S.userId=d.userId;S.voiceOut=!!d.voiceOut;if(S.planId!=='free'){const _v=S.upgradeCode?verifyUpgradeCode(S.upgradeCode):null;if(_v!==S.planId)S.planId='free';}if(d.customers&&d.customers.length)S.customers=d.customers;S.calEvents=d.calEvents||[];S.horoscope=d.horoscope||null;S.horoscopeDate=d.horoscopeDate||null;S.butlerSay=d.butlerSay||null;S.butlerSayDate=d.butlerSayDate||null;S.salesAnalysis=d.salesAnalysis?(aiSafe(d.salesAnalysis,'')||null):null;S.salesAnalysisDate=d.salesAnalysisDate||null;S.perfAnalysis=d.perfAnalysis?(aiSafe(d.perfAnalysis,'')||null):null;S.perfAnalysisDate=d.perfAnalysisDate||null;S.threads=d.threads||[];if(rawP){const photos=JSON.parse(rawP);S.customers.forEach(c=>{if(photos[c.id])c.photo=photos[c.id];});};}catch(e){}}
 
-(async()=>{await ldData();applyTheme(getTheme());if(!S.onboarded){obTmp={castName:S.castName||'',butlerName:S.butlerName||'セバスチャン',userZodiac:S.userZodiac||'',monthlyGoal:S.monthlyGoal||300000};document.getElementById('ob-wrap').style.display='flex';renderOb();render();}else{document.getElementById('ob-wrap').style.display='none';render();if(S.userZodiac&&!isToday(S.horoscopeDate))loadHoroscope();loadButlerSay();}})();
+(async()=>{fitWidth();await ldData();applyTheme(getTheme());if(!S.onboarded){obTmp={castName:S.castName||'',butlerName:S.butlerName||'セバスチャン',userZodiac:S.userZodiac||'',monthlyGoal:S.monthlyGoal||300000};document.getElementById('ob-wrap').style.display='flex';renderOb();render();}else{document.getElementById('ob-wrap').style.display='none';render();if(S.userZodiac&&!isToday(S.horoscopeDate))loadHoroscope();loadButlerSay();}})();
 </script>
 </body>
 </html>
