@@ -11,7 +11,7 @@
 </script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>夜職MY執事 v24</title>
+<title>夜職MY執事 v25</title>
 <link rel="manifest" href="manifest.json">
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});</script>
 </head>
@@ -343,7 +343,7 @@ const CONFIG={
   CODE_SALT:'ME-yashoku-2026',                            // アップグレードコードの鍵（必ず変更。変えると既発行コードは無効）
 };
 const API_URL=CONFIG.API_URL;
-const APP_VERSION='v24';
+const APP_VERSION='v25';
 
 // ══ ステート ══
 let S={tab:'home',themeId:'tiffany',butlerName:'セバスチャン',castName:'',userZodiac:'',monthlyGoal:300000,onboarded:false,planId:'free',upgradeCode:null,userId:null,customers:[
@@ -538,7 +538,7 @@ function rLine(){const c=S.lineCustomer;if(!c)return`<div class="sh"><span class
 
 // ══ 執事 ══
 function rButler(){const hist=S.threads||[];if(!hist.length){return`<div style="text-align:center;padding:30px 16px"><div style="font-size:40px;margin-bottom:10px">🎩</div><div style="font-size:14px;font-weight:800;color:var(--p);margin-bottom:6px">${esc(S.butlerName)}</div><div style="font-size:12px;color:var(--td);line-height:1.9;margin-bottom:16px">お嬢様、本日はいかがなさいましたか？<br>営業のご相談、お悩み、なんでもどうぞ。</div><div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center">${['LINEを考えて','今日の営業戦略は？','しんどかった…','お客さんを増やしたい','おすすめ香水を教えて'].map(t=>`<button class="bo bsm" onclick="qm('${t}')">${t}</button>`).join('')}</div></div>`;}
-  return`<div id="chat-area" style="padding-bottom:4px">${hist.map(m=>{if(m.role==='user')return`<div style="display:flex;justify-content:flex-end;margin-bottom:10px"><div class="ubub">${esc(m.content)}</div></div>`;return`<div style="display:flex;gap:8px;align-items:flex-end;margin-bottom:10px"><div style="width:30px;height:30px;border-radius:50%;background:var(--p);color:var(--btxt);display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0">🎩</div><div class="cbub">${esc(m.content)}</div></div>`;}).join('')}${S.butlerLoading?`<div style="display:flex;gap:8px;align-items:flex-end"><div style="width:30px;height:30px;border-radius:50%;background:var(--p);color:var(--btxt);display:flex;align-items:center;justify-content:center;font-size:14px">🎩</div><div class="cbub" style="opacity:.6">…</div></div>`:''}<div style="display:flex;gap:5px;margin-top:12px;flex-wrap:wrap"><button class="bo bsm" onclick="clearThread()">🗑 クリア</button>${S.customers.slice(0,3).map(c=>`<button class="bo bsm" onclick="qm('${esc(c.name)}さんへのLINEを考えて')" style="font-size:10px">${esc(c.name)}</button>`).join('')}</div></div>`;}
+  return`<div id="chat-area" style="padding-bottom:4px">${hist.map(m=>{if(m.role==='user')return`<div style="display:flex;justify-content:flex-end;margin-bottom:10px"><div class="ubub">${esc(m.content)}</div></div>`;return`<div style="display:flex;gap:8px;align-items:flex-end;margin-bottom:10px"><div style="width:30px;height:30px;border-radius:50%;background:var(--p);color:var(--btxt);display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0">🎩</div><div class="cbub">${esc(cleanAI(m.content))}</div></div>`;}).join('')}${S.butlerLoading?`<div style="display:flex;gap:8px;align-items:flex-end"><div style="width:30px;height:30px;border-radius:50%;background:var(--p);color:var(--btxt);display:flex;align-items:center;justify-content:center;font-size:14px">🎩</div><div class="cbub" style="opacity:.6">…</div></div>`:''}<div style="display:flex;gap:5px;margin-top:12px;flex-wrap:wrap"><button class="bo bsm" onclick="clearThread()">🗑 クリア</button>${S.customers.slice(0,3).map(c=>`<button class="bo bsm" onclick="qm('${esc(c.name)}さんへのLINEを考えて')" style="font-size:10px">${esc(c.name)}</button>`).join('')}</div></div>`;}
 
 // ══ カレンダー ══
 function rCalendar(){const y=S.calYear,m=S.calMonth;const mns=['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];const dns=['日','月','火','水','木','金','土'];const first=new Date(y,m,1).getDay();const days=new Date(y,m+1,0).getDate();const now=new Date(),ty=now.getFullYear(),tm=now.getMonth(),td=now.getDate();const mp=String(m+1).padStart(2,'0'),ms=`${y}-${mp}`;const evs={};
@@ -718,6 +718,15 @@ function unmaskAI(text,map,mode){
     return name+(h||(mode==='business'?'様':mode?'さん':''))+(h?'':sp);
   });
 }
+// 執事チャット用：「」の中（送る文面）は呼び名に、「さん」づけは名字にして戻す
+function unmaskChat(text,map){
+  const inner=t=>t.replace(/(KYAKU\s?[0-9０-９]+)\s*(様|さま)/gi,(m,k)=>unmaskAI(k,map,'business'));
+  return unmaskAI(String(text||'').replace(/ＫＹＡＫＵ/g,'KYAKU')
+    .replace(/「[^」]*」|『[^』]*』/g,q=>unmaskAI(inner(q),map,'casual'))
+    .replace(/KYAKU\s?[0-9０-９]+\s*(さん|ちゃん|くん|君)/gi,m=>unmaskAI(m.replace(/\s*(さん|ちゃん|くん|君)$/,''),map,'business').replace(/様$/,'')+'さん'),map);
+}
+// AIの書式の記号（** や --- や #）を、画面に出さない
+function cleanAI(t){return String(t||'').replace(/\*\*/g,'').replace(/^[ \t]*(-{3,}|\*{3,}|_{3,})[ \t]*$/gm,'').replace(/^#{1,6}[ \t]+/gm,'').replace(/\n{3,}/g,'\n\n').trim();}
 async function aiPost(body){
   const map=buildMask();const b=JSON.parse(JSON.stringify(body));
   if(b.system)b.system=maskText(b.system,map);
@@ -731,6 +740,7 @@ async function aiPost(body){
 // AI処理
 function buildSysPrompt(ctx){
   let s = PERSONA_LAYER(S.butlerName||'執事') + '\n\n' + SALES_DOMAIN;
+  s += `\n\n【書き方の決まり】\n・記号の「**」「---」「#」は使わない。見出しもつけず、普通の文章で書く\n・LINEの文面を書くときは「」で囲む\n・渡された情報にない出来事や事実（試合やレースの結果、前回の会話、天気など）を、あったことのように書かない。「○○」のような空欄も残さない`;
   if(S.castName) s += `\n\n【お嬢様のお名前】${S.castName}`;
   if(S.customers.length) s += `\n\n【担当顧客一覧】\n` + S.customers.slice(0,8).map(c=>{
     let l=`・${c.name}（${c.age||'?'}歳）月売上¥${(Number(c.avg_sales)||0).toLocaleString()}`;
@@ -748,7 +758,7 @@ function buildSysPrompt(ctx){
   }
   return s;
 }
-async function sendButler(){const inp=document.getElementById('cmsg');const msg=inp?.value?.trim();if(!msg||S.butlerLoading)return;inp.value='';inp.style.height='auto';if(!S.threads)S.threads=[];const ctx=detCtx(msg)||(S._ctxId?S.customers.find(x=>x.id===S._ctxId):null);S.threads.push({role:'user',content:msg});S.butlerLoading=true;render();scrollChat();const sys=buildSysPrompt(ctx);const msgs=S.threads.map(m=>({role:m.role,content:m.content}));while(msgs.length&&msgs[0].role!=='user')msgs.shift();try{const r=await aiPost(({model:'claude-haiku-4-5-20251001',max_tokens:450,system:sys,messages:msgs}));const d=await r.json();if(!r.ok||!Array.isArray(d.content))throw new Error('api');const rep=unmaskAI((d.content||[]).map(x=>x.text||'').join(''),r.aiMap).trim();S.threads.push({role:'assistant',content:rep});if(S.threads.length>48)S.threads=S.threads.slice(-48);sv();speakText(rep);}catch(e){S.threads.push({role:'assistant',content:'申し訳ございません、接続に問題が生じました。少々お待ちくださいませ。'});}S.butlerLoading=false;render();scrollChat();}
+async function sendButler(){const inp=document.getElementById('cmsg');const msg=inp?.value?.trim();if(!msg||S.butlerLoading)return;inp.value='';inp.style.height='auto';if(!S.threads)S.threads=[];const ctx=detCtx(msg)||(S._ctxId?S.customers.find(x=>x.id===S._ctxId):null);S.threads.push({role:'user',content:msg});S.butlerLoading=true;render();scrollChat();const sys=buildSysPrompt(ctx);const msgs=S.threads.map(m=>({role:m.role,content:m.content}));while(msgs.length&&msgs[0].role!=='user')msgs.shift();try{const r=await aiPost(({model:'claude-haiku-4-5-20251001',max_tokens:450,system:sys,messages:msgs}));const d=await r.json();if(!r.ok||!Array.isArray(d.content))throw new Error('api');const rep=cleanAI(unmaskChat((d.content||[]).map(x=>x.text||'').join(''),r.aiMap));S.threads.push({role:'assistant',content:rep});if(S.threads.length>48)S.threads=S.threads.slice(-48);sv();speakText(rep);}catch(e){S.threads.push({role:'assistant',content:'申し訳ございません、接続に問題が生じました。少々お待ちくださいませ。'});}S.butlerLoading=false;render();scrollChat();}
 document.getElementById('cmsg').addEventListener('keypress',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendButler();}});
 async function loadButlerSay(force=false){if(!force&&S.butlerSay&&isToday(S.butlerSayDate))return;S.butlerSayLoading=true;if(S.tab==='home')render();const z=zdiac(S.userZodiac);const amzItems=['香水','シャンプー','美容液','バスグッズ','アクセサリー'];const randItem=amzItems[Math.floor(Math.random()*amzItems.length)];// 開いたときに自動で送るため、お客様の情報は入れない
   const zodiacHint = z ? `お嬢様は${z.n}でございます。` : '';
@@ -761,7 +771,7 @@ Customer info: ${info||'unknown'}.
 ${ng}
 ${sc}
 Return raw JSON only. No markdown. No explanations. No text before or after JSON.
-Write 3 natural Japanese LINE messages under 80 chars each. Never imply romantic feelings, and never pressure the customer to visit or order.
+Write 3 natural Japanese LINE messages under 80 chars each. Do not invent events or facts not given above (races, match results, past conversations, weather). Never imply romantic feelings, and never pressure the customer to visit or order.
 {"casual":"関係構築メッセージ(friendly, emoji ok)","business":"丁寧営業メッセージ(polite)","flirty":"印象形成メッセージ(warm: 感謝と、またお会いしたい気持ちを自然に)"}`;try{const r=await aiPost(({model:'claude-haiku-4-5-20251001',max_tokens:400,messages:[{role:'user',content:p}]}));const d=await r.json();if(!r.ok||!Array.isArray(d.content))throw new Error('api');const raw=(d.content||[]).map(x=>x.text||'').join('').trim();const jsonStr=raw.replace(/```json|```/g,'').trim();const lm=JSON.parse(jsonStr);['casual','business','flirty'].forEach(k=>{if(lm[k])lm[k]=unmaskAI(lm[k],r.aiMap,k);});S.lineMessages=lm;}catch(e){S.lineMessages={error:'生成に失敗しました。もう一度お試しくださいませ。'};}S.lineLoading=false;render();}
 
 
