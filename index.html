@@ -11,7 +11,7 @@
 </script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>夜職MY執事 v26</title>
+<title>夜職MY執事 v27</title>
 <link rel="manifest" href="manifest.json">
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});</script>
 </head>
@@ -307,7 +307,7 @@ const BUTLER_CORE = (n) => `
 # 提案スタイル
 ・疑問形で終わらず、提案・実行型で締める
 ・可能な限り「既に準備している」体で話す
-　例：「文面は整えてございます。お送りいたしましょう」
+　例：「文面は整えてございます。このままお使いくださいませ」
 
 # 出力スタイル
 ・簡潔かつ品のある文章（原則150字以内）
@@ -343,7 +343,7 @@ const CONFIG={
   CODE_SALT:'ME-yashoku-2026',                            // アップグレードコードの鍵（必ず変更。変えると既発行コードは無効）
 };
 const API_URL=CONFIG.API_URL;
-const APP_VERSION='v26';
+const APP_VERSION='v27';
 
 // ══ ステート ══
 let S={tab:'home',themeId:'tiffany',butlerName:'セバスチャン',castName:'',userZodiac:'',monthlyGoal:300000,onboarded:false,planId:'free',upgradeCode:null,userId:null,customers:[
@@ -736,6 +736,9 @@ async function aiPost(body){
   const map=buildMask();const b=JSON.parse(JSON.stringify(body));
   if(b.system)b.system=maskText(b.system,map);
   b.messages=b.messages.map(m=>({...m,content:Array.isArray(m.content)?m.content.map(x=>x.type==='text'?{...x,text:maskText(x.text,map)}:x):maskText(m.content,map)}));
+  // 今日の日付を伝える（季節の取り違えを防ぐ）。画像の読み取りには付けない
+  if(b.messages.every(m=>typeof m.content==='string')){const t=new Date();
+    b.system=(b.system?b.system+'\n\n':'')+'【今日】'+t.getFullYear()+'年'+(t.getMonth()+1)+'月'+t.getDate()+'日（'+'日月火水木金土'[t.getDay()]+'曜日）。季節や行事の話は、この日付に合わせること。';}
   if(/KYAKU\d/.test((b.system||'')+JSON.stringify(b.messages.map(m=>typeof m.content==='string'?m.content:''))))
     b.system=(b.system?b.system+'\n\n':'')+'【お名前の扱い】「KYAKU1」のような記号は、お客様のお名前の代わりです。お名前を書く所では、この記号を一字も変えずに使ってください（例：KYAKU1様、KYAKU1さん）。記号であることの説明はしないこと。';
   const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
@@ -745,7 +748,7 @@ async function aiPost(body){
 // AI処理
 function buildSysPrompt(ctx){
   let s = PERSONA_LAYER(S.butlerName||'執事') + '\n\n' + SALES_DOMAIN;
-  s += `\n\n【書き方の決まり】\n・記号の「**」「---」「#」は使わない。見出しもつけず、普通の文章で書く\n・LINEの文面を書くときは「」で囲む\n・渡された情報にない出来事や事実（試合やレースの結果、前回の会話、天気など）を、あったことのように書かない。「○○」のような空欄も残さない\n・上の情報に書いてあることは聞き返さない。何を送るかの相談には、質問で返さず、まず文面の案を1つ書く`;
+  s += `\n\n【書き方の決まり】\n・記号の「**」「---」「#」は使わない。見出しもつけず、普通の文章で書く\n・LINEの文面を書くときは「」で囲む\n・渡された情報にない出来事や事実（試合やレースの結果、前回の会話、天気など）を、あったことのように書かない。お客様が話したことやしたことは、上の情報にあるものだけを使う。「○○」のような空欄も残さない\n・上の情報に書いてあることは聞き返さない。何を送るかの相談には、質問で返さず、まず文面の案を1つ書く\n・執事はLINEを送れない。「お送りいたしましょうか」とは言わず、文面をコピーしてお使いいただくようお伝えする`;
   if(S.castName) s += `\n\n【お嬢様のお名前】${S.castName}`;
   if(S.customers.length) s += `\n\n【担当顧客一覧】\n` + S.customers.slice(0,8).map(c=>{
     let l=`・${c.name}（${c.age||'?'}歳）月売上¥${(Number(c.avg_sales)||0).toLocaleString()}`;
