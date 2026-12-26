@@ -11,7 +11,7 @@
 </script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>夜職MY執事 v25</title>
+<title>夜職MY執事 v26</title>
 <link rel="manifest" href="manifest.json">
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});</script>
 </head>
@@ -343,7 +343,7 @@ const CONFIG={
   CODE_SALT:'ME-yashoku-2026',                            // アップグレードコードの鍵（必ず変更。変えると既発行コードは無効）
 };
 const API_URL=CONFIG.API_URL;
-const APP_VERSION='v25';
+const APP_VERSION='v26';
 
 // ══ ステート ══
 let S={tab:'home',themeId:'tiffany',butlerName:'セバスチャン',castName:'',userZodiac:'',monthlyGoal:300000,onboarded:false,planId:'free',upgradeCode:null,userId:null,customers:[
@@ -418,7 +418,12 @@ function rnk(c){const s=Number(c.avg_sales)||0;if(s>=100000)return{icon:'👑',l
 function stars(n){return`<span style="color:var(--star)">${'★'.repeat(n)}</span><span style="color:var(--cb)">${'★'.repeat(5-n)}</span>`;}
 function bday(c){if(!c.birthday)return null;const t=new Date(),bd=new Date(c.birthday),ty=new Date(t.getFullYear(),bd.getMonth(),bd.getDate()),diff=Math.round((ty-t)/86400000);return(diff>=0&&diff<=7)?diff:null;}
 function cscore(c){let s=0,r=[];if(c.last_visit){const d=Math.round((new Date()-new Date(c.last_visit))/86400000);if(d>=14&&d<=21){s+=30;r.push('来店間隔ベスト');}else if(d>21&&d<=30){s+=26;r.push('そろそろ促進');}else if(d>30){s+=20;r.push('ご無沙汰');}else if(d>7){s+=12;r.push('来店後フォロー');}}const b=bday(c);if(b!==null){if(b===0){s+=50;r.push('🎂本日誕生日');}else if(b<=3){s+=42;r.push(`🎂${b}日前`);}else{s+=28;r.push(`🎂${b}日前`);}}const dow=new Date().getDay();if(dow===5){s+=10;r.push('金曜');}if((Number(c.avg_sales)||0)>=100000)s+=14;else if((Number(c.avg_sales)||0)>=50000)s+=8;return{score:Math.min(s,99),reasons:r};}
-function detCtx(msg){for(const c of S.customers){if(msg.includes(c.name)||msg.includes(c.nickname||'__'))return c;}return null;}
+function detCtx(msg){
+  for(const c of S.customers){if(c.name&&(msg.includes(c.name)||msg.includes(c.name.replace(/[\s\u3000]+/g,'')))||msg.includes(c.nickname||'__'))return c;}
+  // 「田中さん」のような名字だけの呼び方。同じ名字のお客様が複数いるときは決めつけない
+  const hit=S.customers.filter(c=>String(c.name||'').split(/[\s\u3000]+/).filter(Boolean).some(p=>new RegExp(reEsc(p)+'\\s*('+HONOR+')').test(msg)||(p.length>=2&&msg.includes(p))));
+  return hit.length===1?hit[0]:null;
+}
 function updHdr(){document.getElementById('ht').textContent=(S.castName||'あなた')+'の手帳';updPlanBadge();updVoiceUi();}
 function callButler(){go('butler');setTimeout(()=>{const inp=document.getElementById('cmsg');if(inp)inp.focus();},200);toast('🎩 '+esc(S.butlerName)+'をお呼びしました');}
 function go(tab){S.tab=tab;document.querySelectorAll('.nb').forEach(b=>b.classList.remove('on'));const btn=document.getElementById('nb-'+tab);if(btn)btn.classList.add('on');document.getElementById('chat-inp-bar').style.display=tab==='butler'?'block':'none';render();}
@@ -596,7 +601,7 @@ function rSettings(){const z=zdiac(S.userZodiac);const plan=getPlan();const limi
     <div style="font-size:11px;color:var(--td);line-height:1.8">AIの機能を使うときは、必要な内容がインターネットを通じて、AIの提供元（米国 Anthropic社）へ送られます。<br>
     ・登録したお客様のお名前は、記号に置き換えて送ります<br>
     ・電話番号とメールアドレスは、送る前に取り除きます<br>
-    ・年齢、職業、好み、売上、来店日、備考、チャットの内容は送られることがあります<br>
+    ・年齢、職業、好み、売上、来店日と回数、備考、チャットの内容は送られることがあります<br>
     ・名刺などの読み取りでは、画像がそのまま送られます<br>
     自動の置き換えは完全ではありません。登録していない方のお名前や、知られて困ることは、備考やチャットに書かないでください。</div>
   </div>
@@ -740,7 +745,7 @@ async function aiPost(body){
 // AI処理
 function buildSysPrompt(ctx){
   let s = PERSONA_LAYER(S.butlerName||'執事') + '\n\n' + SALES_DOMAIN;
-  s += `\n\n【書き方の決まり】\n・記号の「**」「---」「#」は使わない。見出しもつけず、普通の文章で書く\n・LINEの文面を書くときは「」で囲む\n・渡された情報にない出来事や事実（試合やレースの結果、前回の会話、天気など）を、あったことのように書かない。「○○」のような空欄も残さない`;
+  s += `\n\n【書き方の決まり】\n・記号の「**」「---」「#」は使わない。見出しもつけず、普通の文章で書く\n・LINEの文面を書くときは「」で囲む\n・渡された情報にない出来事や事実（試合やレースの結果、前回の会話、天気など）を、あったことのように書かない。「○○」のような空欄も残さない\n・上の情報に書いてあることは聞き返さない。何を送るかの相談には、質問で返さず、まず文面の案を1つ書く`;
   if(S.castName) s += `\n\n【お嬢様のお名前】${S.castName}`;
   if(S.customers.length) s += `\n\n【担当顧客一覧】\n` + S.customers.slice(0,8).map(c=>{
     let l=`・${c.name}（${c.age||'?'}歳）月売上¥${(Number(c.avg_sales)||0).toLocaleString()}`;
@@ -752,6 +757,8 @@ function buildSysPrompt(ctx){
     s += `\n\n【今会話中の顧客詳細】\n`;
     s += `お名前：${ctx.name}（${ctx.age||'?'}歳 ${ctx.job||''}）\n`;
     s += `ドリンク：${ctx.favorite_drink||'不明'} / 話題：${ctx.favorite_topics||'不明'}\n`;
+    if(ctx.last_visit){const dd=Math.round((new Date(todayStr())-new Date(ctx.last_visit))/86400000);s += `最終来店：${ctx.last_visit}${dd>=0?'（'+dd+'日前）':''} / `;}
+    s += `来店回数：${ctx.visit_count?ctx.visit_count+'回':'不明'} / 好きな食べ物：${ctx.favorite_food||'不明'}\n`;
     s += `NGトピック：${ctx.ng_topics||'なし'} / 備考：${ctx.notes||'なし'}\n`;
     if(ctx.success_stories&&ctx.success_stories.length)
       s += `成功事例：${ctx.success_stories.map(x=>`「${x}」`).join(' ')}`;
