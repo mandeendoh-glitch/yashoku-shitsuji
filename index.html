@@ -11,7 +11,7 @@
 </script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>夜職MY執事 v23</title>
+<title>夜職MY執事 v24</title>
 <link rel="manifest" href="manifest.json">
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});</script>
 </head>
@@ -193,7 +193,7 @@ input[type=checkbox]{accent-color:var(--p);width:14px;height:14px}
       <button class="bo bsm" id="spk-btn" onclick="toggleVoiceOut()" style="border-radius:50%;width:42px;height:42px;padding:0;flex-shrink:0;font-size:18px;line-height:1" aria-label="読み上げ">🔇</button>
       <button class="bp bsm" onclick="sendButler()" style="border-radius:50%;width:42px;height:42px;padding:0;flex-shrink:0;font-size:20px;line-height:1">➤</button>
     </div>
-    <div style="text-align:center;font-size:9px;color:var(--tf);margin-top:4px">会話履歴は10日間保持されます　<span id="voice-out-btn" onclick="toggleVoiceOut()" style="cursor:pointer;text-decoration:underline">🔈 読み上げ：オフ</span></div>
+    <div style="text-align:center;font-size:9px;color:var(--tf);margin-top:4px">会話は直近48件まで保存されます　<span id="voice-out-btn" onclick="toggleVoiceOut()" style="cursor:pointer;text-decoration:underline">🔈 読み上げ：オフ</span></div>
   </div>
   <nav class="nav">
     <button class="nb on" id="nb-home" onclick="go('home')"><span class="ic">🏠</span>ホーム</button>
@@ -343,7 +343,7 @@ const CONFIG={
   CODE_SALT:'ME-yashoku-2026',                            // アップグレードコードの鍵（必ず変更。変えると既発行コードは無効）
 };
 const API_URL=CONFIG.API_URL;
-const APP_VERSION='v23';
+const APP_VERSION='v24';
 
 // ══ ステート ══
 let S={tab:'home',themeId:'tiffany',butlerName:'セバスチャン',castName:'',userZodiac:'',monthlyGoal:300000,onboarded:false,planId:'free',upgradeCode:null,userId:null,customers:[
@@ -377,7 +377,7 @@ function renderPlanCards(upgradeMode=false){
     return`<div class="plan-card ${isCur?'on':''} ${p.id==='pro'?'plan-pro-card':p.id==='extra'?'plan-extra-card':''}" style="background:${p.id==='extra'?'linear-gradient(135deg,rgba(106,27,154,.05),rgba(233,30,140,.05))':p.id==='pro'?'linear-gradient(135deg,rgba(21,101,192,.05),rgba(2,136,209,.05))':'var(--card)'}">
       ${p.id==='pro'?'<div class="plan-recommend">おすすめ</div>':''}
       <div class="plan-name" style="color:${p.id==='extra'?'#6a1b9a':p.id==='pro'?'#1565c0':'var(--p)'}">${p.icon} ${p.name}</div>
-      <div class="plan-price" style="color:${p.id==='extra'?'#6a1b9a':p.id==='pro'?'#1565c0':'var(--p)'}">${p.price||'無料'}<span>${p.price?' /月':''}</span></div>
+      <div class="plan-price" style="color:${p.id==='extra'?'#6a1b9a':p.id==='pro'?'#1565c0':'var(--p)'}">${p.price||'無料'}${p.price?'<span>（予定）</span>':''}</div>
       ${p.features.map(f=>`<div class="plan-feature"><span style="color:var(--ok)">✓</span><span style="font-size:11px">${f}</span></div>`).join('')}
       <div style="margin-top:8px"><div style="font-size:10px;color:var(--td);margin-bottom:3px">顧客 ${S.customers.length}名 / ${p.custLimit>=99999?'無制限':p.custLimit+'名'}</div><div class="cap-bar"><div class="cap-fill" style="width:${p.custLimit>=99999?Math.min(S.customers.length,100)+'%':Math.min(Math.round(S.customers.length/p.custLimit*100),100)+'%'};background:${p.id==='extra'?'#9c27b0':p.id==='pro'?'#1565c0':'var(--p)'}"></div></div></div>
       ${btnHtml}
@@ -589,8 +589,16 @@ function rSettings(){const z=zdiac(S.userZodiac);const plan=getPlan();const limi
     <div style="display:flex;gap:7px"><button class="bo bsm" style="flex:1" onclick="setVoiceStyle('low')">🎩 落ち着いた低め</button><button class="bo bsm" style="flex:1" onclick="setVoiceStyle('normal')">標準</button></div>
   </div>
   <div class="card"><div class="sech" style="margin-top:0">💾 データのバックアップ</div>
-    <div style="font-size:11px;color:var(--td);margin-bottom:9px;line-height:1.7">お客様情報はこの端末のブラウザ内にのみ保存されます。機種変更やデータ削除に備えて、ファイルに保存しておけます。</div>
+    <div style="font-size:11px;color:var(--td);margin-bottom:9px;line-height:1.7">お客様情報の保存先は、この端末のブラウザ内だけです。機種変更やデータ削除に備えて、ファイルに保存しておけます。</div>
     <div style="display:flex;gap:7px"><button class="bp bsm" style="flex:1" onclick="exportData()">⬇ 保存する</button><button class="bo bsm" style="flex:1" onclick="document.getElementById('restore-file').click()">⬆ 復元する</button></div>
+  </div>
+  <div class="card" id="ai-notice"><div class="sech" style="margin-top:0">🔐 AIへ送られる内容</div>
+    <div style="font-size:11px;color:var(--td);line-height:1.8">AIの機能を使うときは、必要な内容がインターネットを通じて、AIの提供元（米国 Anthropic社）へ送られます。<br>
+    ・登録したお客様のお名前は、記号に置き換えて送ります<br>
+    ・電話番号とメールアドレスは、送る前に取り除きます<br>
+    ・年齢、職業、好み、売上、来店日、備考、チャットの内容は送られることがあります<br>
+    ・名刺などの読み取りでは、画像がそのまま送られます<br>
+    自動の置き換えは完全ではありません。登録していない方のお名前や、知られて困ることは、備考やチャットに書かないでください。</div>
   </div>
   <div class="card"><div class="sech" style="margin-top:0">初期設定</div>
     <button class="bo bsm" onclick="restartOnboarding()" style="color:var(--td)">🔄 初期設定をやり直す</button>
@@ -611,7 +619,7 @@ function rSettings(){const z=zdiac(S.userZodiac);const plan=getPlan();const limi
   </div>
   <div style="text-align:center;font-size:10px;color:var(--tf);margin:14px 0 4px;line-height:2"><a href="tokusho.html" target="_blank" style="color:var(--tf)">特定商取引法に基づく表示</a>　|　<a href="terms.html" target="_blank" style="color:var(--tf)">利用規約</a>　|　<a href="privacy.html" target="_blank" style="color:var(--tf)">プライバシーポリシー</a><br>夜職MY執事 ${APP_VERSION}</div>`;}
 
-function showPlanModal(){openM(`<div class="mt">📦 プランを選ぶ<button class="bo bsm" onclick="closeM()">✕</button></div><div style="font-size:11px;color:var(--td);margin-bottom:12px">プランの切り替えには、アップグレードコードが必要です。コードは公式LINEよりお受け取りください。</div>${renderPlanCards(false)}`);}
+function showPlanModal(){openM(`<div class="mt">📦 プランを選ぶ<button class="bo bsm" onclick="closeM()">✕</button></div><div style="font-size:11px;color:var(--td);margin-bottom:12px">現在は無料の試用期間です。月額料金は予定価格で、課金の機能はまだありません。プランの切り替えに必要なコードは、公式LINEよりお受け取りください。</div>${renderPlanCards(false)}`);}
 function restartOnboarding(){obStep=0;obTmp={castName:S.castName,butlerName:S.butlerName,userZodiac:S.userZodiac,monthlyGoal:S.monthlyGoal};document.getElementById('ob-wrap').style.display='flex';renderOb();}
 
 // モーダル共通
@@ -660,14 +668,65 @@ function scrollChat(){setTimeout(()=>{const c=document.getElementById('cnt');if(
 // OCR
 function proOnly(){if(S.planId==='free'){showUpgradeCodeModal('pro');return false;}return true;}
 function pickPhoto(id){if(S.planId==='free'){toast('🔒 写真登録はProプランの機能でございます');return;}S._photoTargetId=(id===undefined?null:id);document.getElementById('photo-file').click();}
-function openOcr(){if(!proOnly())return;S.ocrMode='card';openM(`<div class="mt">📷 写真から顧客登録<button class="bo bsm" onclick="closeM()">✕</button></div><div style="font-size:11px;color:var(--td);margin-bottom:11px">名刺・電話帳・LINEプロフィールを読み取って自動入力します。</div><div style="display:flex;gap:8px;margin-bottom:14px"><div class="ocr-type-btn on" id="ot-card" onclick="selOcrType('card')"><span class="oi">💼</span><div class="ol">名刺</div></div><div class="ocr-type-btn" id="ot-contact" onclick="selOcrType('contact')"><span class="oi">📱</span><div class="ol">電話帳</div></div><div class="ocr-type-btn" id="ot-line" onclick="selOcrType('line')"><span class="oi">💬</span><div class="ol">LINE</div></div></div><div class="ocr-zone" onclick="triggerOcrFile()"><div style="font-size:32px;margin-bottom:8px">📷</div><div style="font-weight:800;color:var(--p);font-size:13px;margin-bottom:4px">タップして画像を選択</div><div style="font-size:10px;color:var(--td)">JPG / PNG 対応</div></div><div id="ocr-result"></div>`);}
+function openOcr(){if(!proOnly())return;S.ocrMode='card';openM(`<div class="mt">📷 写真から顧客登録<button class="bo bsm" onclick="closeM()">✕</button></div><div style="font-size:11px;color:var(--td);margin-bottom:11px">名刺・電話帳・LINEプロフィールを読み取って自動入力します。<br>※選んだ画像は、写っているお名前や連絡先も含めて、そのままAIへ送られます。</div><div style="display:flex;gap:8px;margin-bottom:14px"><div class="ocr-type-btn on" id="ot-card" onclick="selOcrType('card')"><span class="oi">💼</span><div class="ol">名刺</div></div><div class="ocr-type-btn" id="ot-contact" onclick="selOcrType('contact')"><span class="oi">📱</span><div class="ol">電話帳</div></div><div class="ocr-type-btn" id="ot-line" onclick="selOcrType('line')"><span class="oi">💬</span><div class="ol">LINE</div></div></div><div class="ocr-zone" onclick="triggerOcrFile()"><div style="font-size:32px;margin-bottom:8px">📷</div><div style="font-weight:800;color:var(--p);font-size:13px;margin-bottom:4px">タップして画像を選択</div><div style="font-size:10px;color:var(--td)">JPG / PNG 対応</div></div><div id="ocr-result"></div>`);}
 function selOcrType(t){S.ocrMode=t;['card','contact','line'].forEach(id=>{const el=document.getElementById('ot-'+id);if(el)el.className='ocr-type-btn'+(t===id?' on':'');});}
 function triggerOcrFile(){document.getElementById('ocr-file').click();}
 function handleOcrDrop(e){e.preventDefault();const file=e.dataTransfer?.files?.[0];if(file&&file.type.startsWith('image/'))processOcrImage(file);}
 function handleOcrFile(e){const file=e.target.files?.[0];if(file)processOcrImage(file);e.target.value='';}
-async function processOcrImage(file){const el=document.getElementById('ocr-result');if(!el)return;el.innerHTML=`<div style="text-align:center;padding:20px 0"><div class="spin"></div><div style="color:var(--p);font-size:12px;font-weight:700">AIが読み取っています…</div></div>`;const b64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=e=>res(e.target.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(file);});const prompts={card:`この名刺からJSONのみで：{"name":"氏名","name_kana":"ふりがな","job":"役職","company":"会社","area":"エリア","tel":"電話","email":"メール"}`,contact:`この連絡先スクショからJSONのみで：{"name":"氏名","name_kana":"ふりがな","tel":"電話","area":"住所","company":"会社"}`,line:`このLINEプロフィールからJSONのみで：{"name":"表示名","line_id":"LINE ID","profile_text":"プロフィール文"}`};try{const res=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:400,messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:file.type||'image/jpeg',data:b64}},{type:'text',text:prompts[S.ocrMode]||prompts.card}]}]})});const d=await res.json();if(!res.ok||!Array.isArray(d.content))throw new Error('api');const raw=(d.content||[]).map(x=>x.text||'').join('').replace(/```json|```/g,'').trim();showOcrResult(JSON.parse(raw));}catch(e){el.innerHTML=`<div style="color:var(--ng);font-size:12px;margin-top:10px">⚠️ 読み取りに失敗しました。<button class="bo bsm" style="margin-top:8px" onclick="triggerOcrFile()">別の画像を選ぶ</button></div>`;}}
+async function processOcrImage(file){const el=document.getElementById('ocr-result');if(!el)return;el.innerHTML=`<div style="text-align:center;padding:20px 0"><div class="spin"></div><div style="color:var(--p);font-size:12px;font-weight:700">AIが読み取っています…</div></div>`;const b64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=e=>res(e.target.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(file);});const prompts={card:`この名刺からJSONのみで：{"name":"氏名","name_kana":"ふりがな","job":"役職","company":"会社","area":"エリア","tel":"電話","email":"メール"}`,contact:`この連絡先スクショからJSONのみで：{"name":"氏名","name_kana":"ふりがな","tel":"電話","area":"住所","company":"会社"}`,line:`このLINEプロフィールからJSONのみで：{"name":"表示名","line_id":"LINE ID","profile_text":"プロフィール文"}`};try{const res=await aiPost(({model:'claude-haiku-4-5-20251001',max_tokens:400,messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:file.type||'image/jpeg',data:b64}},{type:'text',text:prompts[S.ocrMode]||prompts.card}]}]}));const d=await res.json();if(!res.ok||!Array.isArray(d.content))throw new Error('api');const raw=(d.content||[]).map(x=>x.text||'').join('').replace(/```json|```/g,'').trim();showOcrResult(JSON.parse(raw));}catch(e){el.innerHTML=`<div style="color:var(--ng);font-size:12px;margin-top:10px">⚠️ 読み取りに失敗しました。<button class="bo bsm" style="margin-top:8px" onclick="triggerOcrFile()">別の画像を選ぶ</button></div>`;}}
 function showOcrResult(data){const el=document.getElementById('ocr-result');if(!el)return;const rows=[];if(data.name)rows.push(['氏名',data.name]);if(data.name_kana)rows.push(['ふりがな',data.name_kana]);if(data.job)rows.push(['役職',data.job]);if(data.company)rows.push(['会社',data.company]);if(data.area)rows.push(['エリア',data.area]);if(data.tel)rows.push(['電話',data.tel]);if(data.email)rows.push(['メール',data.email]);if(data.line_id)rows.push(['LINE ID',data.line_id]);if(!rows.length){el.innerHTML=`<div style="color:var(--ng);font-size:12px;margin-top:10px">情報を抽出できませんでした。<button class="bo bsm" style="margin-top:8px" onclick="triggerOcrFile()">別の画像を選ぶ</button></div>`;return;}const ocrId='ocr_'+Date.now();window[ocrId]=data;el.innerHTML=`<div style="margin-top:14px"><div style="font-size:11px;font-weight:800;color:var(--p);margin-bottom:8px">📋 読み取り結果</div><div class="card" style="margin-bottom:10px;padding:10px 12px">${rows.map(([l,v])=>`<div class="infr"><span class="infl">${l}</span><span class="infv">${esc(v)}</span></div>`).join('')}</div><div style="display:flex;gap:7px"><button class="bp bsm" style="flex:1" onclick="applyOcrData('${ocrId}')">✅ 登録フォームへ</button><button class="bo bsm" onclick="triggerOcrFile()">📷 撮り直す</button></div></div>`;}
 function applyOcrData(ocrId){const d=window[ocrId];if(!d)return;closeM();if(!canAddCust()){showUpgradeModal();return;}const blood=['A型','B型','O型','AB型'];openM(`<div class="mt">✅ OCR取込 → 顧客登録<button class="bo bsm" onclick="closeM()">✕</button></div><div style="background:var(--okb);border:1px solid rgba(46,125,50,.2);border-radius:8px;padding:8px 11px;margin-bottom:11px;font-size:11px;color:var(--ok);font-weight:700">📷 自動入力済み。確認・追記して保存してください。</div><div class="fld"><label class="lbl">顔写真（任意）</label><div id="form-photo-wrap" style="display:none;margin-bottom:8px;text-align:center"><img id="form-photo-preview" style="width:72px;height:72px;border-radius:50%;object-fit:cover"></div><input type="hidden" id="f-photo" value=""><button type="button" class="bo bsm" onclick="pickPhoto(null)" style="width:100%">📷 写真を追加（任意）</button></div><div class="fld"><label class="lbl">名前 *</label><input class="inp" id="f-name" value="${esc(d.name||'')}"></div><div class="row"><div class="fld"><label class="lbl">ふりがな</label><input class="inp" id="f-kana" value="${esc(d.name_kana||'')}"></div><div class="fld"><label class="lbl">ニックネーム</label><input class="inp" id="f-nick" value=""></div></div><div class="row"><div class="fld"><label class="lbl">年齢</label><input class="inp" type="number" id="f-age" value="" min="18"></div><div class="fld"><label class="lbl">誕生日</label><input class="inp" type="date" id="f-bday" value=""></div></div><div class="fld"><label class="lbl">血液型</label><select class="inp" id="f-blood"><option value="">未選択</option>${blood.map(b=>`<option>${b}</option>`).join('')}</select></div><div class="row"><div class="fld"><label class="lbl">職業</label><input class="inp" id="f-job" value="${esc(d.job||'')}"></div><div class="fld"><label class="lbl">勤務先</label><input class="inp" id="f-company" value="${esc(d.company||'')}"></div></div><div class="row"><div class="fld"><label class="lbl">エリア</label><input class="inp" id="f-area" value="${esc(d.area||'')}"></div><div class="fld"><label class="lbl">LINE ID</label><input class="inp" id="f-lid" value="${esc(d.line_id||'')}"></div></div><div class="row"><div class="fld"><label class="lbl">初来店日</label><input class="inp" type="date" id="f-first" value=""></div><div class="fld"><label class="lbl">最終来店日</label><input class="inp" type="date" id="f-last" value=""></div></div><div class="row"><div class="fld"><label class="lbl">来店回数</label><input class="inp" type="number" id="f-vc" value="0" min="0"></div><div class="fld"><label class="lbl">月売上（円）</label><input class="inp" type="number" id="f-sales" value="0" min="0"></div></div><div class="fld"><label class="lbl">好みドリンク</label><input class="inp" id="f-drink" value=""></div><div class="fld"><label class="lbl">好み話題・趣味</label><input class="inp" id="f-topics" value=""></div><div class="fld"><label class="lbl">NGトピック</label><input class="inp" id="f-ng" value=""></div><div class="fld"><label class="lbl">記念日</label><input class="inp" id="f-dates" value=""></div><div class="chkr"><label class="chl"><input type="checkbox" id="f-smoke"> 喫煙</label><label class="chl"><input type="checkbox" id="f-dou"> 同伴OK</label></div><div class="fld"><label class="lbl">備考</label><textarea class="inp" id="f-notes">${d.tel||d.email?`TEL: ${d.tel||''}\nMail: ${d.email||''}`:''}</textarea></div><div style="display:flex;gap:6px;margin-top:5px"><button class="bp bsm" onclick="saveC(null)">💾 登録する</button><button class="bo bsm" onclick="closeM()">キャンセル</button></div>`);}
+
+// ══ AIへ送る前の置き換え（氏名は記号に、電話番号・メールなどは消す。戻ってきた文章で元の名前に戻す）══
+// AIへの送信は、必ず aiPost を通すこと。画像の中身は置き換えられない
+const HONOR='さん|さま|様|くん|君|ちゃん|氏';
+function reEsc(t){return t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
+function buildMask(){
+  const labels=[],terms=[],parts={};
+  S.customers.forEach(c=>{
+    const name=String(c.name||'').trim();if(!name)return;
+    const ps=name.split(/[\s\u3000]+/).filter(Boolean);
+    const id=labels.push({full:name,family:ps.length>1?ps[0]:name,nick:String(c.nickname||'').trim()});
+    [name,ps.join(''),ps.join(' '),ps.join('\u3000')].forEach(t=>terms.push({t,id,safe:t.length>=2}));
+    const kana=String(c.name_kana||'').trim();if(kana.length>=4)[kana,kana.replace(/[\s\u3000]+/g,'')].forEach(t=>terms.push({t,id,safe:true}));
+    if(ps.length>1)ps.forEach(p=>{(parts[p]=parts[p]||[]).push(id);});
+    const nk=String(c.nickname||'').trim();if(nk){(parts[nk]=parts[nk]||[]).push(id);
+      const base=nk.replace(new RegExp('('+HONOR+')$'),'');if(base&&base!==nk)(parts[base]=parts[base]||[]).push(id);}
+  });
+  // 同じ名字のお客様が複数いるときは、名字だけの記号を別に作る
+  Object.keys(parts).forEach(p=>{const ids=[...new Set(parts[p])];const id=ids.length===1?ids[0]:labels.push({full:p,family:p,nick:''});
+    const kanaShort=/^[ぁ-んァ-ヶー]+$/.test(p)&&p.length<=3;terms.push({t:p,id,safe:p.length>=2&&!kanaShort});});
+  terms.sort((a,b)=>b.t.length-a.t.length);
+  return{labels,terms};
+}
+function maskText(text,map){
+  let s=String(text);
+  s=s.replace(/[\w.+\-]+@[\w\-]+(\.[\w\-]+)+/g,'（メール）');
+  const D='[0-9０-９]',SP='[\\s\\-－ー―‐()（）]{0,2}';
+  s=s.replace(new RegExp('(^|[^0-9０-９\\-])((?:[+＋]?[8８][1１]'+SP+'[0０]?|[0０])'+D+'{1,4}'+SP+D+'{1,4}'+SP+D+'{3,4})(?!'+D+')','g'),(m,a,b)=>{const n=b.replace(/[^0-9０-９]/g,'').length;return n>=10&&n<=13?a+'（電話番号）':m;});
+  S.customers.forEach(c=>{const co=String(c.company||'').trim(),li=String(c.line_id||'').trim();if(co.length>=3)s=s.split(co).join('（勤務先）');if(li.length>=4)s=s.split(li).join('（LINE ID）');});
+  // 置き換え済みの記号を二重に置き換えないよう、いったん特殊文字で印をつける
+  map.terms.forEach(({t,id,safe})=>{const mark='\uE000'+id+'\uE001';
+    if(safe)s=s.split(t).join(mark);else s=s.replace(new RegExp(reEsc(t)+'(?=\\s*('+HONOR+'))','g'),mark);});
+  return s.replace(/\uE000(\d+)\uE001/g,'KYAKU$1');
+}
+function unmaskAI(text,map,mode){
+  return String(text||'').replace(/ＫＹＡＫＵ/g,'KYAKU').replace(new RegExp('KYAKU\\s?([0-9０-９]+)(\\s*)('+HONOR+')?','gi'),(m,n,sp,h)=>{
+    const i=parseInt(n.replace(/[０-９]/g,x=>String.fromCharCode(x.charCodeAt(0)-0xFEE0)),10);const L=map&&map.labels[i-1];if(!L)return'お客様';
+    let name=L.full;if(mode==='business')name=L.family;else if(mode)name=L.nick||L.family;
+    if(new RegExp('('+HONOR+')$').test(name)&&(h||mode))return name;
+    return name+(h||(mode==='business'?'様':mode?'さん':''))+(h?'':sp);
+  });
+}
+async function aiPost(body){
+  const map=buildMask();const b=JSON.parse(JSON.stringify(body));
+  if(b.system)b.system=maskText(b.system,map);
+  b.messages=b.messages.map(m=>({...m,content:Array.isArray(m.content)?m.content.map(x=>x.type==='text'?{...x,text:maskText(x.text,map)}:x):maskText(m.content,map)}));
+  if(/KYAKU\d/.test((b.system||'')+JSON.stringify(b.messages.map(m=>typeof m.content==='string'?m.content:''))))
+    b.system=(b.system?b.system+'\n\n':'')+'【お名前の扱い】「KYAKU1」のような記号は、お客様のお名前の代わりです。お名前を書く所では、この記号を一字も変えずに使ってください（例：KYAKU1様、KYAKU1さん）。記号であることの説明はしないこと。';
+  const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+  r.aiMap=map;return r;
+}
 
 // AI処理
 function buildSysPrompt(ctx){
@@ -689,21 +748,21 @@ function buildSysPrompt(ctx){
   }
   return s;
 }
-async function sendButler(){const inp=document.getElementById('cmsg');const msg=inp?.value?.trim();if(!msg||S.butlerLoading)return;inp.value='';inp.style.height='auto';if(!S.threads)S.threads=[];const ctx=detCtx(msg)||(S._ctxId?S.customers.find(x=>x.id===S._ctxId):null);S.threads.push({role:'user',content:msg});S.butlerLoading=true;render();scrollChat();const sys=buildSysPrompt(ctx);const msgs=S.threads.map(m=>({role:m.role,content:m.content}));while(msgs.length&&msgs[0].role!=='user')msgs.shift();try{const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:450,system:sys,messages:msgs})});const d=await r.json();if(!r.ok||!Array.isArray(d.content))throw new Error('api');const rep=(d.content||[]).map(x=>x.text||'').join('').trim();S.threads.push({role:'assistant',content:rep});if(S.threads.length>48)S.threads=S.threads.slice(-48);sv();speakText(rep);}catch(e){S.threads.push({role:'assistant',content:'申し訳ございません、接続に問題が生じました。少々お待ちくださいませ。'});}S.butlerLoading=false;render();scrollChat();}
+async function sendButler(){const inp=document.getElementById('cmsg');const msg=inp?.value?.trim();if(!msg||S.butlerLoading)return;inp.value='';inp.style.height='auto';if(!S.threads)S.threads=[];const ctx=detCtx(msg)||(S._ctxId?S.customers.find(x=>x.id===S._ctxId):null);S.threads.push({role:'user',content:msg});S.butlerLoading=true;render();scrollChat();const sys=buildSysPrompt(ctx);const msgs=S.threads.map(m=>({role:m.role,content:m.content}));while(msgs.length&&msgs[0].role!=='user')msgs.shift();try{const r=await aiPost(({model:'claude-haiku-4-5-20251001',max_tokens:450,system:sys,messages:msgs}));const d=await r.json();if(!r.ok||!Array.isArray(d.content))throw new Error('api');const rep=unmaskAI((d.content||[]).map(x=>x.text||'').join(''),r.aiMap).trim();S.threads.push({role:'assistant',content:rep});if(S.threads.length>48)S.threads=S.threads.slice(-48);sv();speakText(rep);}catch(e){S.threads.push({role:'assistant',content:'申し訳ございません、接続に問題が生じました。少々お待ちくださいませ。'});}S.butlerLoading=false;render();scrollChat();}
 document.getElementById('cmsg').addEventListener('keypress',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendButler();}});
-async function loadButlerSay(force=false){if(!force&&S.butlerSay&&isToday(S.butlerSayDate))return;S.butlerSayLoading=true;if(S.tab==='home')render();const top=S.customers.map(c=>({c,s:cscore(c)})).sort((a,b)=>b.s.score-a.s.score)[0];const z=zdiac(S.userZodiac);const amzItems=['香水','シャンプー','美容液','バスグッズ','アクセサリー'];const randItem=amzItems[Math.floor(Math.random()*amzItems.length)];const stateHint = top ? `本日最優先のお客様は${top.c.name}様（来店スコア${top.s.score}点）。` : '';
+async function loadButlerSay(force=false){if(!force&&S.butlerSay&&isToday(S.butlerSayDate))return;S.butlerSayLoading=true;if(S.tab==='home')render();const z=zdiac(S.userZodiac);const amzItems=['香水','シャンプー','美容液','バスグッズ','アクセサリー'];const randItem=amzItems[Math.floor(Math.random()*amzItems.length)];// 開いたときに自動で送るため、お客様の情報は入れない
   const zodiacHint = z ? `お嬢様は${z.n}でございます。` : '';
-  const p=`${PERSONA_LAYER(S.butlerName||'執事')}\n\nお嬢様へ、今日一日を始める際の執事からの一言をお伝えください。\n以下の3つの方向のうち1つを選び、40字以内・執事口調で一言のみ返答してください。方向の名前・記号・番号・【】は絶対に書かないこと。\n・本日の営業への一手（${stateHint || '今日の売上向上のヒント'}）\n・関係継続・雑談接触の提案（例：「今日は売り込みより雑談で距離を縮める日でございます」「軽い近況確認メッセージで関係を温めましょう」）\n・お嬢様へのご提案（例：「多忙なお嬢様、評判の${randItem}で気分転換されませんか？」）\n${zodiacHint}\n・疑問形で終わらず、提案・実行型で締めること\n・執事らしい品格ある表現で\n・一言のみ、余計な説明は不要`;try{const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:100,messages:[{role:'user',content:p}]})});const d=await r.json();if(!r.ok||!Array.isArray(d.content))throw new Error('api');S.butlerSay=aiSafe((d.content||[]).map(x=>x.text||'').join(''),'今日もお嬢様のご活躍をお祈り申し上げます。').replace(/^\s*[【\[][^】\]]*[】\]]\s*/,'').trim();S.butlerSayDate=todayStr();sv();}catch(e){S.butlerSay='今日もお嬢様のご活躍をお祈り申し上げます。';}S.butlerSayLoading=false;if(S.tab==='home')render();}
-async function loadHoroscope(force=false){if(!S.userZodiac)return;if(!force&&S.horoscope&&isToday(S.horoscopeDate))return;S.horoscopeLoading=true;if(S.tab==='home')render();const z=zdiac(S.userZodiac);const today=new Date().toLocaleDateString('ja-JP',{month:'long',day:'numeric'});const p=`今日（${today}）の${z.n}の運勢をJSONのみで：\n{"overall":"総合運（40字以内）","love":"恋愛運（20字以内）","work":"仕事運（20字以内）","lucky_item":"ラッキーアイテム（具体的商品名）","lucky_item_search":"Amazonキーワード（3〜6語）","lucky_color":"色名","lucky_number":数字}`;try{const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:280,messages:[{role:'user',content:p}]})});const d=await r.json();if(!r.ok||!Array.isArray(d.content))throw new Error('api');S.horoscope=JSON.parse((d.content||[]).map(x=>x.text||'').join('').replace(/```json|```/g,'').trim());S.horoscopeDate=todayStr();sv();}catch(e){S.horoscope={overall:'穏やかな一日。直感を大切に行動しましょう。',love:'ときめきを大切に',work:'丁寧な対応が評価される',lucky_item:'ハーブティー',lucky_item_search:'ハーブティー ギフト 人気',lucky_color:'水色',lucky_number:7};S.horoscopeDate=todayStr();}S.horoscopeLoading=false;if(S.tab==='home')render();}
-async function loadSalesAnalysis(){S.salesAnalysis=null;S.salesAnalysisDate=null;S.salesAnalysisLoading=true;render();const total=S.customers.reduce((s,c)=>s+(Number(c.avg_sales)||0),0);const goal=S.monthlyGoal||300000;const top3=[...S.customers].sort((a,b)=>(Number(b.avg_sales)||0)-(Number(a.avg_sales)||0)).slice(0,3).map(c=>`${c.name}:¥${(Number(c.avg_sales)||0).toLocaleString()}`).join('、');const p=`${PERSONA_LAYER(S.butlerName)}\n売上分析と営業アドバイス：月間売上¥${total.toLocaleString()}、目標¥${goal.toLocaleString()}、達成率${Math.round(total/goal*100)}%。TOP顧客：${top3}。具体的な提案と励ましを100字以内で。LINE送信すべき顧客名も含めて。見出しや記号（**や-）は使わず、プレーンな文章で。`;try{const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:200,messages:[{role:'user',content:p}]})});const d=await r.json();if(!r.ok||!Array.isArray(d.content))throw new Error('api');S.salesAnalysis=aiSafe((d.content||[]).map(x=>x.text||'').join(''),'ただいま分析をお作りできませんでした。時間をおいて、もう一度お試しくださいませ。');S.salesAnalysisDate=todayStr();sv();}catch(e){S.salesAnalysis='分析に失敗しました。';}S.salesAnalysisLoading=false;render();}
-async function loadPerfAnalysis(){S.perfAnalysis=null;S.perfAnalysisDate=null;S.perfAnalysisLoading=true;render();const sorted=[...S.customers].sort((a,b)=>(Number(b.avg_sales)||0)-(Number(a.avg_sales)||0));const total=sorted.reduce((s,c)=>s+(Number(c.avg_sales)||0),0);const lineTargets=sorted.map(c=>({c,s:cscore(c)})).filter(x=>x.s.score>0).slice(0,3).map(({c,s})=>`${c.name}(${s.score}点)`).join('、');const p=`${PERSONA_LAYER(S.butlerName)}\n成績画面での営業提案：月間売上¥${total.toLocaleString()}、登録顧客${S.customers.length}名。LINE送信優先顧客：${lineTargets||'なし'}。具体的なLINE営業提案・励ましを120字以内で。見出しや記号（**や-）は使わず、プレーンな文章で。`;try{const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:220,messages:[{role:'user',content:p}]})});const d=await r.json();if(!r.ok||!Array.isArray(d.content))throw new Error('api');S.perfAnalysis=aiSafe((d.content||[]).map(x=>x.text||'').join(''),'ただいま提案をお作りできませんでした。時間をおいて、もう一度お試しくださいませ。');S.perfAnalysisDate=todayStr();sv();}catch(e){S.perfAnalysis='分析に失敗しました。';}S.perfAnalysisLoading=false;render();}
+  const p=`${PERSONA_LAYER(S.butlerName||'執事')}\n\nお嬢様へ、今日一日を始める際の執事からの一言をお伝えください。\n以下の3つの方向のうち1つを選び、40字以内・執事口調で一言のみ返答してください。方向の名前・記号・番号・【】は絶対に書かないこと。\n・本日の営業への一手（今日の売上向上のヒント）\n・関係継続・雑談接触の提案（例：「今日は売り込みより雑談で距離を縮める日でございます」「軽い近況確認メッセージで関係を温めましょう」）\n・お嬢様へのご提案（例：「多忙なお嬢様、評判の${randItem}で気分転換されませんか？」）\n${zodiacHint}\n・疑問形で終わらず、提案・実行型で締めること\n・執事らしい品格ある表現で\n・一言のみ、余計な説明は不要`;try{const r=await aiPost(({model:'claude-haiku-4-5-20251001',max_tokens:100,messages:[{role:'user',content:p}]}));const d=await r.json();if(!r.ok||!Array.isArray(d.content))throw new Error('api');S.butlerSay=aiSafe(unmaskAI((d.content||[]).map(x=>x.text||'').join(''),r.aiMap),'今日もお嬢様のご活躍をお祈り申し上げます。').replace(/^\s*[【\[][^】\]]*[】\]]\s*/,'').trim();S.butlerSayDate=todayStr();sv();}catch(e){S.butlerSay='今日もお嬢様のご活躍をお祈り申し上げます。';}S.butlerSayLoading=false;if(S.tab==='home')render();}
+async function loadHoroscope(force=false){if(!S.userZodiac)return;if(!force&&S.horoscope&&isToday(S.horoscopeDate))return;S.horoscopeLoading=true;if(S.tab==='home')render();const z=zdiac(S.userZodiac);const today=new Date().toLocaleDateString('ja-JP',{month:'long',day:'numeric'});const p=`今日（${today}）の${z.n}の運勢をJSONのみで：\n{"overall":"総合運（40字以内）","love":"恋愛運（20字以内）","work":"仕事運（20字以内）","lucky_item":"ラッキーアイテム（具体的商品名）","lucky_item_search":"Amazonキーワード（3〜6語）","lucky_color":"色名","lucky_number":数字}`;try{const r=await aiPost(({model:'claude-haiku-4-5-20251001',max_tokens:280,messages:[{role:'user',content:p}]}));const d=await r.json();if(!r.ok||!Array.isArray(d.content))throw new Error('api');S.horoscope=JSON.parse((d.content||[]).map(x=>x.text||'').join('').replace(/```json|```/g,'').trim());S.horoscopeDate=todayStr();sv();}catch(e){S.horoscope={overall:'穏やかな一日。直感を大切に行動しましょう。',love:'ときめきを大切に',work:'丁寧な対応が評価される',lucky_item:'ハーブティー',lucky_item_search:'ハーブティー ギフト 人気',lucky_color:'水色',lucky_number:7};S.horoscopeDate=todayStr();}S.horoscopeLoading=false;if(S.tab==='home')render();}
+async function loadSalesAnalysis(){S.salesAnalysis=null;S.salesAnalysisDate=null;S.salesAnalysisLoading=true;render();const total=S.customers.reduce((s,c)=>s+(Number(c.avg_sales)||0),0);const goal=S.monthlyGoal||300000;const top3=[...S.customers].sort((a,b)=>(Number(b.avg_sales)||0)-(Number(a.avg_sales)||0)).slice(0,3).map(c=>`${c.name}:¥${(Number(c.avg_sales)||0).toLocaleString()}`).join('、');const p=`${PERSONA_LAYER(S.butlerName)}\n売上分析と営業アドバイス：月間売上¥${total.toLocaleString()}、目標¥${goal.toLocaleString()}、達成率${Math.round(total/goal*100)}%。TOP顧客：${top3}。具体的な提案と励ましを100字以内で。LINE送信すべき顧客名も含めて。見出しや記号（**や-）は使わず、プレーンな文章で。`;try{const r=await aiPost(({model:'claude-haiku-4-5-20251001',max_tokens:200,messages:[{role:'user',content:p}]}));const d=await r.json();if(!r.ok||!Array.isArray(d.content))throw new Error('api');S.salesAnalysis=aiSafe(unmaskAI((d.content||[]).map(x=>x.text||'').join(''),r.aiMap),'ただいま分析をお作りできませんでした。時間をおいて、もう一度お試しくださいませ。');S.salesAnalysisDate=todayStr();sv();}catch(e){S.salesAnalysis='分析に失敗しました。';}S.salesAnalysisLoading=false;render();}
+async function loadPerfAnalysis(){S.perfAnalysis=null;S.perfAnalysisDate=null;S.perfAnalysisLoading=true;render();const sorted=[...S.customers].sort((a,b)=>(Number(b.avg_sales)||0)-(Number(a.avg_sales)||0));const total=sorted.reduce((s,c)=>s+(Number(c.avg_sales)||0),0);const lineTargets=sorted.map(c=>({c,s:cscore(c)})).filter(x=>x.s.score>0).slice(0,3).map(({c,s})=>`${c.name}(${s.score}点)`).join('、');const p=`${PERSONA_LAYER(S.butlerName)}\n成績画面での営業提案：月間売上¥${total.toLocaleString()}、登録顧客${S.customers.length}名。LINE送信優先顧客：${lineTargets||'なし'}。具体的なLINE営業提案・励ましを120字以内で。見出しや記号（**や-）は使わず、プレーンな文章で。`;try{const r=await aiPost(({model:'claude-haiku-4-5-20251001',max_tokens:220,messages:[{role:'user',content:p}]}));const d=await r.json();if(!r.ok||!Array.isArray(d.content))throw new Error('api');S.perfAnalysis=aiSafe(unmaskAI((d.content||[]).map(x=>x.text||'').join(''),r.aiMap),'ただいま提案をお作りできませんでした。時間をおいて、もう一度お試しくださいませ。');S.perfAnalysisDate=todayStr();sv();}catch(e){S.perfAnalysis='分析に失敗しました。';}S.perfAnalysisLoading=false;render();}
 async function genLine(){if(!S.lineCustomer)return;const c=S.lineCustomer;S.lineLoading=true;S.lineMessages=null;render();const cast=S.castName||'私';const ng=c.ng_topics?`NG topics(never mention): ${c.ng_topics}.`:'';const sc=(c.success_stories&&c.success_stories.length)?`Successful patterns: ${c.success_stories.slice(-3).join(' / ')}.`:'';const info=[c.favorite_drink?`drink:${c.favorite_drink}`:'',c.favorite_topics?`topics:${c.favorite_topics}`:'',c.favorite_food?`food:${c.favorite_food}`:'',c.last_visit?`last visit:${c.last_visit}`:''].filter(Boolean).join(', ');const p=`You are a LINE message writer for a hostess named "${cast}" writing to customer "${c.name}"(${c.age||'?'}y, ${c.job||'unknown job'}).
 Customer info: ${info||'unknown'}.
 ${ng}
 ${sc}
 Return raw JSON only. No markdown. No explanations. No text before or after JSON.
-Write 3 natural Japanese LINE messages under 80 chars each.
-{"casual":"関係構築メッセージ(friendly, emoji ok)","business":"丁寧営業メッセージ(polite)","flirty":"印象形成メッセージ(sweet, special feeling)"}`;try{const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:400,messages:[{role:'user',content:p}]})});const d=await r.json();if(!r.ok||!Array.isArray(d.content))throw new Error('api');const raw=(d.content||[]).map(x=>x.text||'').join('').trim();const jsonStr=raw.replace(/```json|```/g,'').trim();S.lineMessages=JSON.parse(jsonStr);}catch(e){S.lineMessages={error:'生成に失敗しました。もう一度お試しくださいませ。'};}S.lineLoading=false;render();}
+Write 3 natural Japanese LINE messages under 80 chars each. Never imply romantic feelings, and never pressure the customer to visit or order.
+{"casual":"関係構築メッセージ(friendly, emoji ok)","business":"丁寧営業メッセージ(polite)","flirty":"印象形成メッセージ(warm: 感謝と、またお会いしたい気持ちを自然に)"}`;try{const r=await aiPost(({model:'claude-haiku-4-5-20251001',max_tokens:400,messages:[{role:'user',content:p}]}));const d=await r.json();if(!r.ok||!Array.isArray(d.content))throw new Error('api');const raw=(d.content||[]).map(x=>x.text||'').join('').trim();const jsonStr=raw.replace(/```json|```/g,'').trim();const lm=JSON.parse(jsonStr);['casual','business','flirty'].forEach(k=>{if(lm[k])lm[k]=unmaskAI(lm[k],r.aiMap,k);});S.lineMessages=lm;}catch(e){S.lineMessages={error:'生成に失敗しました。もう一度お試しくださいませ。'};}S.lineLoading=false;render();}
 
 
 // ══ アップグレードコード検証 ══
@@ -733,7 +792,9 @@ function showUpgradeCodeModal(triggerPlanId){
     <div style="padding:8px 0">
       <div style="background:var(--pl);border:1px solid var(--pb);border-radius:12px;padding:14px 16px;margin-bottom:14px;font-size:12px;line-height:2;color:var(--t)">
         🎩 お嬢様へ<br><br>
-        現在はテスト期間のため<br>
+        現在は無料の試用期間です。<br>
+        （月額料金は予定価格で、課金の機能はまだありません）<br>
+        
         公式LINEよりアップグレードコードを<br>
         お受け取りください。<br><br>
         コードをお持ちの方は<br>
@@ -744,7 +805,7 @@ function showUpgradeCodeModal(triggerPlanId){
       </div>
       <button class="bp bsm" style="width:100%;margin-bottom:8px" onclick="applyUpgradeCode()">✅ コードを確認する</button>
       <a href="${CONFIG.LINE_URL}" target="_blank" class="bo bsm" style="display:flex;align-items:center;justify-content:center;gap:5px;text-decoration:none;width:100%;margin-bottom:8px">💬 公式LINEでコードを受け取る</a>
-      <div style="font-size:10px;color:var(--tf);text-align:center">コードはご購入後にLINEよりお送りいたします</div>
+      <div style="font-size:10px;color:var(--tf);text-align:center">試用期間中、コードの代金はいただいておりません</div>
     </div>`);
   setTimeout(()=>document.getElementById('upgrade-code-inp')?.focus(), 300);
 }
